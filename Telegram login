@@ -1,0 +1,32 @@
+// Add to your game page:
+// <script src="https://telegram.org/js/telegram-web-app.js"></script>
+// <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR-ANON-PUBLIC-KEY'; // the anon key is meant to be public. NEVER put the service_role key here.
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+async function loginWithTelegram() {
+  const initData = window.Telegram?.WebApp?.initData;
+  if (!initData) throw new Error('Open this game inside Telegram.');
+
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/telegram-auth`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify({ initData }),
+  });
+  const { token_hash, error } = await res.json();
+  if (error) throw new Error(error);
+
+  const { data, error: e2 } = await sb.auth.verifyOtp({ token_hash, type: 'magiclink' });
+  if (e2) throw e2;
+  return data.session; // from here, sb.from(...) calls run as this player
+}
+
+// Usage:
+// loginWithTelegram().then(() => console.log('logged in as', Telegram.WebApp.initDataUnsafe.user.first_name));
