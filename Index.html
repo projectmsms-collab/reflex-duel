@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>4x4 Kings Rule</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 100vh;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .header { width: 100%; max-width: 380px; display: flex; justify-content: space-between; align-items: center; }
+    .title { font-size: 20px; font-weight: 800; color: #fbbf24; }
+    .lang-btn { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+    .stats { width: 100%; max-width: 380px; display: flex; justify-content: space-between; background: #1e293b; padding: 12px 16px; border-radius: 16px; margin: 12px 0; border: 1px solid #334155; }
+    .stat-box { text-align: center; }
+    .stat-label { font-size: 11px; color: #94a3b8; }
+    .stat-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
+    .timer-bar-wrap { width: 100%; max-width: 380px; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+    .timer-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #fbbf24); transition: width 0.08s linear; }
+    .grid { width: 100%; max-width: 380px; aspect-ratio: 1 / 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #1e293b; padding: 12px; border-radius: 20px; border: 1px solid #334155; }
+    .cell { background: #0f172a; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 28px; border: 2px solid #1e293b; transition: transform 0.08s ease; }
+    .cell:active { transform: scale(0.93); }
+    .cell.king { background: linear-gradient(135deg, #f59e0b, #d97706); border-color: #fde68a; box-shadow: 0 0 18px rgba(245, 158, 11, 0.45); }
+    .cell.trap { background: #dc2626; border-color: #fca5a5; }
+    .hint { font-size: 13px; color: #94a3b8; text-align: center; margin-top: 10px; }
+    .overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.92); display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; z-index: 50; }
+    .hidden { display: none !important; }
+    .modal { background: #1e293b; border: 1px solid #334155; border-radius: 24px; padding: 24px; width: 100%; max-width: 340px; }
+    .modal h2 { font-size: 24px; color: #fbbf24; margin-bottom: 8px; }
+    .modal p { font-size: 14px; color: #cbd5e1; margin-bottom: 18px; line-height: 1.45; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+    .btn-primary { background: #fbbf24; color: #0f172a; }
+    .btn-ad { background: #22c55e; color: #052e16; }
+    .btn-share { background: #3b82f6; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">👑 4x4 KINGS RULE</div>
+    <button class="lang-btn" onclick="toggleLang()">RU / EN</button>
+  </div>
+  <div class="stats">
+    <div class="stat-box"><div class="stat-label" id="lblScore">SCORE</div><div class="stat-val" id="scoreVal">0</div></div>
+    <div class="stat-box"><div class="stat-label" id="lblBest">BEST</div><div class="stat-val" id="bestVal">0</div></div>
+    <div class="stat-box"><div class="stat-label" id="lblPlayer">PLAYER</div><div class="stat-val" id="playerName" style="font-size:15px;padding-top:5px;">King</div></div>
+  </div>
+  <div class="timer-bar-wrap"><div class="timer-bar" id="timerBar"></div></div>
+  <div class="grid" id="grid"></div>
+  <div class="hint" id="hintText">Tap the 👑 Crown fast! Avoid 💀 Skulls!</div>
+  <div class="overlay" id="startScreen">
+    <div class="modal">
+      <h2>👑 4x4 Kings Rule</h2>
+      <p id="startDesc">Tap the glowing Crown as fast as you can before time runs out. Never touch the skulls!</p>
+      <button class="btn btn-primary" id="btnStart" onclick="startGame()">PLAY NOW</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="gameOverScreen">
+    <div class="modal">
+      <h2 id="overTitle">TIME UP!</h2>
+      <p id="overText">Final Score: 0</p>
+      <button class="btn btn-ad" id="btnRevive" onclick="reviveWithAd()">🎬 +5s Revive (Ad)</button>
+      <button class="btn btn-share" id="btnShare" onclick="shareScore()">⚔️ Challenge a Friend</button>
+      <button class="btn btn-primary" id="btnRestart" onclick="startGame()">PLAY AGAIN</button>
+    </div>
+  </div>
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+    let lang = 'en', score = 0, best = parseInt(localStorage.getItem('kings_best') || '0', 10);
+    let timeLeft = 100, timerInterval = null, kingIndex = -1, trapIndex = -1, gameActive = false;
+    const i18n = {
+      en: { score: 'SCORE', best: 'BEST', player: 'PLAYER', hint: 'Tap the 👑 Crown fast! Avoid 💀 Skulls!', startDesc: 'Tap the glowing Crown fast before time runs out. Never touch the skulls!', play: 'PLAY NOW', overTitle: 'TIME UP!', overScore: 'Final Score: ', revive: '🎬 +5s Revive (Demo / Ad)', share: '⚔️ Challenge a Friend', again: 'PLAY AGAIN', shareMsg: '👑 I scored {score} in 4x4 Kings Rule! Can you beat me?' },
+      ru: { score: 'СЧЁТ', best: 'РЕКОРД', player: 'ИГРОК', hint: 'Жми на 👑 Корону быстрее! Избегай 💀 Черепов!', startDesc: 'Нажимай на светящуюся Корону как можно быстрее, пока не вышло время. Не трогай черепа!', play: 'ИГРАТЬ', overTitle: 'ВРЕМЯ ВЫШЛО!', overScore: 'Твой счёт: ', revive: '🎬 +5 сек Продолжить (Реклама)', share: '⚔️ Бросить вызов другу', again: 'ИГРАТЬ СНОВА', shareMsg: '👑 Я набрал {score} очков в 4x4 Kings Rule! Сможешь побить мой рекорд?' }
+    };
+    function applyLang() {
+      const t = i18n[lang];
+      document.getElementById('lblScore').innerText = t.score;
+      document.getElementById('lblBest').innerText = t.best;
+      document.getElementById('lblPlayer').innerText = t.player;
+      document.getElementById('hintText').innerText = t.hint;
+      document.getElementById('startDesc').innerText = t.startDesc;
+      document.getElementById('btnStart').innerText = t.play;
+      document.getElementById('overTitle').innerText = t.overTitle;
+      document.getElementById('btnRevive').innerText = t.revive;
+      document.getElementById('btnShare').innerText = t.share;
+      document.getElementById('btnRestart').innerText = t.again;
+    }
+    function toggleLang() { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); }
+    if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      document.getElementById('playerName').innerText = tg.initDataUnsafe.user.first_name;
+      if (tg.initDataUnsafe.user.language_code === 'ru') lang = 'ru';
+    }
+    document.getElementById('bestVal').innerText = best;
+    applyLang();
+    const gridEl = document.getElementById('grid');
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.onclick = () => handleTap(i);
+      gridEl.appendChild(cell);
+    }
+    function spawnTargets() {
+      const cells = document.querySelectorAll('.cell');
+      cells.forEach(c => { c.className = 'cell'; c.innerText = ''; });
+      kingIndex = Math.floor(Math.random() * 16);
+      trapIndex = -1;
+      if (score >= 5) { do { trapIndex = Math.floor(Math.random() * 16); } while (trapIndex === kingIndex); }
+      cells[kingIndex].classList.add('king'); cells[kingIndex].innerText = '👑';
+      if (trapIndex !== -1) { cells[trapIndex].classList.add('trap'); cells[trapIndex].innerText = '💀'; }
+    }
+    function startGame() {
+      score = 0; timeLeft = 100; gameActive = true;
+      document.getElementById('scoreVal').innerText = score;
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      document.getElementById('btnRevive').classList.remove('hidden');
+      spawnTargets(); runTimer();
+    }
+    function runTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!gameActive) return;
+        timeLeft -= 1.4 + Math.min(score * 0.08, 3.2);
+        if (timeLeft <= 0) { timeLeft = 0; endGame(); }
+        document.getElementById('timerBar').style.width = timeLeft + '%';
+      }, 60);
+    }
+    function handleTap(idx) {
+      if (!gameActive) return;
+      if (idx === kingIndex) {
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+        score++; timeLeft = Math.min(100, timeLeft + 16);
+        document.getElementById('scoreVal').innerText = score;
+        if (score > best) { best = score; localStorage.setItem('kings_best', best); document.getElementById('bestVal').innerText = best; }
+        spawnTargets();
+      } else if (idx === trapIndex) {
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        endGame();
+      }
+    }
+    function endGame() {
+      gameActive = false; clearInterval(timerInterval);
+      document.getElementById('overText').innerText = i18n[lang].overScore + score;
+      document.getElementById('gameOverScreen').classList.remove('hidden');
+    }
+    function reviveWithAd() {
+      timeLeft = 75; gameActive = true;
+      document.getElementById('btnRevive').classList.add('hidden');
+      document.getElementById('gameOverScreen').classList.add('hidden');
+      spawnTargets(); runTimer();
+    }
+    function shareScore() {
+      const text = encodeURIComponent(i18n[lang].shareMsg.replace('{score}', score));
+      const url = encodeURIComponent('https://t.me');
+      const shareUrl = `https://t.me{url}&text=${text}`;
+      if (tg) tg.openTelegramLink(shareUrl); else window.open(shareUrl, '_blank');
+    }
+  </script>
+</body>
+</html>
