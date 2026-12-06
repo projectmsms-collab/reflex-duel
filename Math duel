@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Math Duel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { min-height: 100%; background: #0f172a; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+  body { padding: 16px; display: flex; justify-content: center; }
+  .screen { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; }
+  .hidden { display: none !important; }
+  h1 { font-size: 22px; color: #fbbf24; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 14px; }
+  .muted { color: #94a3b8; font-size: 13px; }
+  .btn { width: 100%; padding: 14px; border: none; border-radius: 14px; font-size: 16px; font-weight: 800; background: #fbbf24; color: #0f172a; }
+  .btn.alt { background: #334155; color: #f8fafc; }
+  .btn.blue { background: #3b82f6; color: #fff; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .lang { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; }
+  .join { display: flex; gap: 8px; }
+  .join input { flex: 1; padding: 12px; border-radius: 12px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 16px; text-transform: uppercase; user-select: text; }
+  .join .btn { width: 90px; }
+  .big { font-size: 40px; font-weight: 800; letter-spacing: 6px; text-align: center; color: #fbbf24; }
+  .row { display: flex; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #334155; font-size: 15px; }
+  .row:last-child { border: none; }
+  .bar { height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+  .bar div { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #fbbf24); }
+  #prompt { font-size: 40px; font-weight: 800; text-align: center; padding: 24px 0; }
+  #opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #opts button { padding: 22px 0; border: 2px solid #334155; border-radius: 16px; background: #1e293b; color: #f8fafc; font-size: 24px; font-weight: 800; }
+  #opts button.ok { background: #15803d; border-color: #22c55e; }
+  #opts button.bad { background: #b91c1c; border-color: #ef4444; }
+  .up { color: #22c55e; } .down { color: #ef4444; }
+  #toast { position: fixed; bottom: 20px; left: 16px; right: 16px; background: #b91c1c; color: #fff; padding: 12px; border-radius: 12px; text-align: center; font-size: 14px; z-index: 9; }
+</style>
+</head>
+<body>
+
+<div class="screen" id="sLoad"><h1>🧮 Math Duel</h1><div class="muted" id="loadMsg">…</div></div>
+
+<div class="screen hidden" id="sHome">
+  <div class="top"><h1>🧮 Math Duel</h1><button class="lang" id="btnLang">RU / EN</button></div>
+  <div class="card"><div id="hName" style="font-size:18px;font-weight:800"></div><div class="muted"><span data-i="rating"></span>: <b id="hRating" style="color:#fbbf24"></b></div></div>
+  <button class="btn" id="bRanked" data-i="ranked"></button>
+  <button class="btn alt" id="bFriendly" data-i="friendly"></button>
+  <div class="join"><input id="codeIn" maxlength="6" /><button class="btn blue" id="bJoin" data-i="join"></button></div>
+  <button class="btn alt" id="bBoard" data-i="board"></button>
+</div>
+
+<div class="screen hidden" id="sLobby">
+  <h1 data-i="lobby"></h1>
+  <div class="card"><div class="muted" data-i="code"></div><div class="big" id="code"></div></div>
+  <div class="card"><div class="muted" data-i="players"></div><div id="plist"></div></div>
+  <button class="btn blue" id="bShare" data-i="share"></button>
+  <button class="btn hidden" id="bStart" data-i="start"></button>
+  <div class="muted" id="lobbyMsg" style="text-align:center"></div>
+  <button class="btn alt" id="bLeave" data-i="home"></button>
+</div>
+
+<div class="screen hidden" id="sMatch">
+  <div class="top"><span class="muted"><span id="qn"></span></span><b><span data-i="score"></span>: <span id="score">0</span></b></div>
+  <div class="bar"><div id="bar"></div></div>
+  <div id="prompt"></div>
+  <div id="opts"></div>
+</div>
+
+<div class="screen hidden" id="sResult">
+  <h1 data-i="results"></h1>
+  <div class="card" id="rlist"></div>
+  <button class="btn" id="bAgain" data-i="again"></button>
+  <button class="btn alt" id="bBoard2" data-i="board"></button>
+</div>
+
+<div class="screen hidden" id="sBoard">
+  <h1 data-i="board"></h1>
+  <div class="card" id="blist"></div>
+  <button class="btn alt" id="bBack" data-i="home"></button>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+  // >>> FILL THESE IN
+  const SB_URL = 'https://YOUR-PROJECT.supabase.co';
+  const SB_KEY = 'YOUR-ANON-PUBLIC-KEY';          // anon key only, never the service_role key
+  const BOT_LINK = 'https://t.me/YOUR_BOT/YOUR_APP'; // this game's Mini App direct link
+
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) { tg.ready(); tg.expand(); }
+  const sb = supabase.createClient(SB_URL, SB_KEY);
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  let lang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === 'ru' ? 'ru' : 'en';
+  const T = {
+    en: { needTg: 'Open this game inside Telegram.', rating: 'Rating', ranked: '⚔️ Ranked room', friendly: '🎉 Friendly room (no rating)', join: 'JOIN', codePh: 'Room code', board: '🏆 Leaderboard', lobby: 'Lobby', code: 'ROOM CODE', players: 'Players', share: '📨 Invite friends', start: '▶ START MATCH', home: '← Home', waitHost: 'Waiting for the host to start…', need2: 'Need at least 2 players to start', getReady: 'Get ready…', calc: 'Calculating results…', results: 'Results', again: 'PLAY AGAIN', score: 'Score', shareMsg: '🧮 Join my math duel! Room code: ' },
+    ru: { needTg: 'Откройте игру внутри Telegram.', rating: 'Рейтинг', ranked: '⚔️ Рейтинговая комната', friendly: '🎉 Дружеская комната (без рейтинга)', join: 'ВОЙТИ', codePh: 'Код комнаты', board: '🏆 Таблица лидеров', lobby: 'Лобби', code: 'КОД КОМНАТЫ', players: 'Игроки', share: '📨 Пригласить друзей', start: '▶ НАЧАТЬ МАТЧ', home: '← Домой', waitHost: 'Ждём, пока хозяин начнёт…', need2: 'Нужно минимум 2 игрока', getReady: 'Приготовьтесь…', calc: 'Считаем результаты…', results: 'Результаты', again: 'ИГРАТЬ СНОВА', score: 'Счёт', shareMsg: '🧮 Заходи в мою математическую дуэль! Код комнаты: ' }
+  };
+  const t = k => T[lang][k];
+  function applyLang() {
+    document.querySelectorAll('[data-i]').forEach(e => e.textContent = t(e.dataset.i));
+    $('codeIn').placeholder = t('codePh'); document.documentElement.lang = lang;
+  }
+  $('btnLang').onclick = () => { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); };
+
+  function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden')); $(id).classList.remove('hidden'); }
+  function toast(m) { const e = $('toast'); e.textContent = m; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), 3500); }
+  async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; }
+  function row(cells, cls) {
+    const d = document.createElement('div'); d.className = 'row';
+    cells.forEach((c, i) => { const s = document.createElement('span'); s.textContent = c; if (cls && cls[i]) s.className = cls[i]; d.appendChild(s); });
+    return d;
+  }
+
+  // ---------- Login ----------
+  let me = null, profile = null;
+  async function login() {
+    const initData = tg && tg.initData;
+    if (!initData) throw new Error(t('needTg'));
+    const res = await fetch(`${SB_URL}/functions/v1/telegram-auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
+      body: JSON.stringify({ initData })
+    });
+    const j = await res.json(); if (j.error) throw new Error(j.error);
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' });
+    if (error) throw error; return data.session;
+  }
+  async function loadProfile() {
+    const { data } = await sb.from('profiles').select('name,rating,games_played,xp').eq('id', me).single();
+    profile = data;
+  }
+
+  // ---------- Home ----------
+  let cur = null, poll = null;
+  function goHome() {
+    clearInterval(poll); show('sHome');
+    $('hName').textContent = profile ? profile.name : ''; $('hRating').textContent = profile ? profile.rating : '';
+  }
+  $('bRanked').onclick = () => createRoom(true);
+  $('bFriendly').onclick = () => createRoom(false);
+  $('bJoin').onclick = () => joinCode($('codeIn').value.trim());
+  $('bBoard').onclick = showBoard; $('bBoard2').onclick = showBoard;
+  $('bBack').onclick = goHome; $('bAgain').onclick = async () => { await loadProfile(); goHome(); };
+  $('bLeave').onclick = goHome;
+  async function createRoom(ranked) { try { enterLobby(await rpc('create_room', { p_ranked: ranked })); } catch (e) { toast(e.message); } }
+  async function joinCode(code) { if (!code) return; try { enterLobby(await rpc('join_room', { p_code: code })); } catch (e) { toast(e.message); goHome(); } }
+
+  async function showBoard() {
+    show('sBoard'); const l = $('blist'); l.innerHTML = '';
+    const { data } = await sb.from('leaderboard').select('name,rating,games_played');
+    (data || []).forEach((p, i) => l.appendChild(row([`${i + 1}. ${p.name || '—'}`, p.rating])));
+  }
+
+  // ---------- Lobby ----------
+  function enterLobby(room) {
+    cur = room; show('sLobby'); $('code').textContent = room.code; $('lobbyMsg').textContent = '';
+    clearInterval(poll); poll = setInterval(pollLobby, 1500); pollLobby();
+  }
+  async function pollLobby() {
+    const [a, b] = await Promise.all([
+      sb.from('rooms').select('*').eq('id', cur.id).single(),
+      sb.from('room_players').select('user_id,name').eq('room_id', cur.id).order('joined_at')
+    ]);
+    const r = a.data, ps = b.data || []; if (!r) return;
+    const l = $('plist'); l.innerHTML = ''; ps.forEach(p => l.appendChild(row([p.name || '—'])));
+    const host = r.host_id === me;
+    $('bStart').classList.toggle('hidden', !(host && ps.length >= 2));
+    $('lobbyMsg').textContent = host ? (ps.length < 2 ? t('need2') : '') : t('waitHost');
+    if (r.status === 'playing') { clearInterval(poll); startMatch(r); }
+  }
+  $('bStart').onclick = async () => { try { await rpc('start_room', { p_room: cur.id }); pollLobby(); } catch (e) { toast(e.message); } };
+  $('bShare').onclick = () => {
+    const link = `${BOT_LINK}?startapp=room_${cur.code}`;
+    const u = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t('shareMsg') + cur.code)}`;
+    if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank');
+  };
+
+  // ---------- Match ----------
+  let idx = 0, myScore = 0, answered = false, qTimer = null;
+  function startMatch(r) { cur = r; idx = 0; myScore = 0; $('score').textContent = 0; show('sMatch'); nextQ(); }
+  async function nextQ() {
+    clearInterval(qTimer);
+    if (idx >= cur.question_count) return finishMatch();
+    let q;
+    try { q = await rpc('get_question', { p_room: cur.id, p_idx: idx }); }
+    catch (e) {
+      if (/too early/.test(e.message)) return setTimeout(nextQ, 400);
+      if (/not running/.test(e.message)) return finishMatch();
+      return setTimeout(nextQ, 1000);
+    }
+    if (q.wait) { $('prompt').textContent = t('getReady') + ' ' + q.wait; $('opts').innerHTML = ''; return setTimeout(nextQ, 500); }
+    if (q.current > idx) { idx = q.current; return nextQ(); }
+    renderQ(q);
+  }
+  function renderQ(q) {
+    answered = false; $('qn').textContent = `${idx + 1}/${cur.question_count}`; $('prompt').textContent = q.prompt;
+    const o = $('opts'); o.innerHTML = '';
+    q.options.forEach(v => {
+      const b = document.createElement('button'); b.textContent = v;
+      b.onclick = () => answer(b, v); o.appendChild(b);
+    });
+    const total = cur.seconds_per_question * 1000, end = performance.now() + q.seconds_left * 1000;
+    qTimer = setInterval(() => {
+      const left = end - performance.now();
+      $('bar').style.width = Math.max(0, left / total * 100) + '%';
+      if (left <= 0) { clearInterval(qTimer); idx++; nextQ(); }
+    }, 100);
+  }
+  async function answer(btn, v) {
+    if (answered) return; answered = true;
+    try {
+      const r = await rpc('submit_answer', { p_room: cur.id, p_idx: idx, p_answer: v });
+      myScore += r.points; $('score').textContent = myScore;
+      btn.classList.add(r.correct ? 'ok' : 'bad');
+      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(r.correct ? 'success' : 'error');
+    } catch (e) { /* window closed */ }
+  }
+  async function finishMatch() {
+    $('prompt').textContent = t('calc'); $('opts').innerHTML = '';
+    for (let i = 0; i < 40; i++) {
+      try { await rpc('finalize_room', { p_room: cur.id }); break; }
+      catch (e) { if (/still running/.test(e.message)) { await sleep(1000); continue; } break; }
+    }
+    showResults();
+  }
+  async function showResults() {
+    let ps = [];
+    for (let i = 0; i < 10; i++) {
+      const { data } = await sb.from('room_players').select('name,score,place,rating_before,rating_after').eq('room_id', cur.id).order('place');
+      ps = data || []; if (ps.length && ps.every(p => p.place !== null)) break; await sleep(1000);
+    }
+    show('sResult'); const l = $('rlist'); l.innerHTML = '';
+    ps.forEach(p => {
+      const d = (p.rating_after ?? 0) - (p.rating_before ?? 0);
+      l.appendChild(row([`${p.place}. ${p.name || '—'}`, p.score, d === 0 ? '' : (d > 0 ? '+' : '') + d], [null, null, d > 0 ? 'up' : 'down']));
+    });
+    await loadProfile();
+  }
+
+  // ---------- Init ----------
+  applyLang();
+  (async () => {
+    try {
+      const s = await login(); me = s.user.id; await loadProfile();
+      const sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+      if (sp && sp.startsWith('room_')) return joinCode(sp.slice(5));
+      goHome();
+    } catch (e) { $('loadMsg').textContent = e.message; }
+  })();
+</script>
+</body>
+</html>
