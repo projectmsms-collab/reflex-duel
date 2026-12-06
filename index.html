@@ -28,11 +28,11 @@
   .row:last-child { border: none; }
   .bar { height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
   .bar div { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #fbbf24); }
-  #prompt { font-size: 40px; font-weight: 800; text-align: center; padding: 24px 0; }
+  #prompt { font-size: 40px; font-weight: 800; text-align: center; padding: 18px 0; }
+  #fb { height: 26px; text-align: center; font-size: 20px; font-weight: 800; }
   #opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #opts button { padding: 22px 0; border: 2px solid #334155; border-radius: 16px; background: #1e293b; color: #f8fafc; font-size: 24px; font-weight: 800; }
-  #opts button.ok { background: #15803d; border-color: #22c55e; }
-  #opts button.bad { background: #b91c1c; border-color: #ef4444; }
+  #opts button:active { background: #334155; }
   .up { color: #22c55e; } .down { color: #ef4444; }
   #toast { position: fixed; bottom: 20px; left: 16px; right: 16px; background: #b91c1c; color: #fff; padding: 12px; border-radius: 12px; text-align: center; font-size: 14px; z-index: 9; }
 </style>
@@ -54,6 +54,7 @@
   <h1 data-i="lobby"></h1>
   <div class="card"><div class="muted" data-i="code"></div><div class="big" id="code"></div></div>
   <div class="card"><div class="muted" data-i="players"></div><div id="plist"></div></div>
+  <div class="muted" id="rules" style="text-align:center"></div>
   <button class="btn blue" id="bShare" data-i="share"></button>
   <button class="btn hidden" id="bStart" data-i="start"></button>
   <div class="muted" id="lobbyMsg" style="text-align:center"></div>
@@ -61,8 +62,9 @@
 </div>
 
 <div class="screen hidden" id="sMatch">
-  <div class="top"><span class="muted"><span id="qn"></span></span><b><span data-i="score"></span>: <span id="score">0</span></b></div>
+  <div class="top"><span class="muted"><span data-i="level"></span> <b id="lvl">1</b> · <span id="tleft">0</span>s</span><b><span data-i="score"></span>: <span id="score">0</span></b></div>
   <div class="bar"><div id="bar"></div></div>
+  <div id="fb"></div>
   <div id="prompt"></div>
   <div id="opts"></div>
 </div>
@@ -84,9 +86,9 @@
 
 <script>
   // >>> FILL THESE IN
-  const SB_URL = 'https://arinthetsgktdotijfyn.supabase.co';
-  const SB_KEY = 'sb_publishable_RPkl4F4E85oWCu-O4xwrSQ_m1EXMaY1';          // anon key only, never the service_role key
-  const BOT_LINK = 'http://t.me/Reflexduel_bot'; // this game's Mini App direct link
+  const SB_URL = 'https://YOUR-PROJECT.supabase.co';
+  const SB_KEY = 'YOUR-ANON-PUBLIC-KEY';          // anon key only, never the service_role key
+  const BOT_LINK = 'https://t.me/YOUR_BOT/YOUR_APP'; // this game's Mini App direct link
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) { tg.ready(); tg.expand(); }
@@ -96,8 +98,8 @@
 
   let lang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code === 'ru' ? 'ru' : 'en';
   const T = {
-    en: { needTg: 'Open this game inside Telegram.', rating: 'Rating', ranked: '⚔️ Ranked room', friendly: '🎉 Friendly room (no rating)', join: 'JOIN', codePh: 'Room code', board: '🏆 Leaderboard', lobby: 'Lobby', code: 'ROOM CODE', players: 'Players', share: '📨 Invite friends', start: '▶ START MATCH', home: '← Home', waitHost: 'Waiting for the host to start…', need2: 'Need at least 2 players to start', getReady: 'Get ready…', calc: 'Calculating results…', results: 'Results', again: 'PLAY AGAIN', score: 'Score', shareMsg: '🧮 Join my math duel! Room code: ' },
-    ru: { needTg: 'Откройте игру внутри Telegram.', rating: 'Рейтинг', ranked: '⚔️ Рейтинговая комната', friendly: '🎉 Дружеская комната (без рейтинга)', join: 'ВОЙТИ', codePh: 'Код комнаты', board: '🏆 Таблица лидеров', lobby: 'Лобби', code: 'КОД КОМНАТЫ', players: 'Игроки', share: '📨 Пригласить друзей', start: '▶ НАЧАТЬ МАТЧ', home: '← Домой', waitHost: 'Ждём, пока хозяин начнёт…', need2: 'Нужно минимум 2 игрока', getReady: 'Приготовьтесь…', calc: 'Считаем результаты…', results: 'Результаты', again: 'ИГРАТЬ СНОВА', score: 'Счёт', shareMsg: '🧮 Заходи в мою математическую дуэль! Код комнаты: ' }
+    en: { needTg: 'Open this game inside Telegram.', rating: 'Rating', ranked: '⚔️ Ranked room', friendly: '🎉 Friendly room (no rating)', join: 'JOIN', codePh: 'Room code', board: '🏆 Leaderboard', lobby: 'Lobby', code: 'ROOM CODE', players: 'Players', share: '📨 Invite friends', start: '▶ START MATCH', home: '← Home', waitHost: 'Waiting for the host to start…', need2: 'Need at least 2 players to start', getReady: 'Get ready…', calc: 'Calculating results…', results: 'Results', again: 'PLAY AGAIN', score: 'Score', level: 'Level', rules: 'Unlimited questions · {s} seconds · questions get harder as you go', shareMsg: '🧮 Join my math duel! Room code: ' },
+    ru: { needTg: 'Откройте игру внутри Telegram.', rating: 'Рейтинг', ranked: '⚔️ Рейтинговая комната', friendly: '🎉 Дружеская комната (без рейтинга)', join: 'ВОЙТИ', codePh: 'Код комнаты', board: '🏆 Таблица лидеров', lobby: 'Лобби', code: 'КОД КОМНАТЫ', players: 'Игроки', share: '📨 Пригласить друзей', start: '▶ НАЧАТЬ МАТЧ', home: '← Домой', waitHost: 'Ждём, пока хозяин начнёт…', need2: 'Нужно минимум 2 игрока', getReady: 'Приготовьтесь…', calc: 'Считаем результаты…', results: 'Результаты', again: 'ИГРАТЬ СНОВА', score: 'Счёт', level: 'Уровень', rules: 'Без лимита вопросов · {s} секунд · вопросы становятся сложнее', shareMsg: '🧮 Заходи в мою математическую дуэль! Код комнаты: ' }
   };
   const t = k => T[lang][k];
   function applyLang() {
@@ -158,6 +160,7 @@
   // ---------- Lobby ----------
   function enterLobby(room) {
     cur = room; show('sLobby'); $('code').textContent = room.code; $('lobbyMsg').textContent = '';
+    $('rules').textContent = t('rules').replace('{s}', room.duration_seconds || 90);
     clearInterval(poll); poll = setInterval(pollLobby, 1500); pollLobby();
   }
   async function pollLobby() {
@@ -179,48 +182,51 @@
     if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else window.open(u, '_blank');
   };
 
-  // ---------- Match ----------
-  let idx = 0, myScore = 0, answered = false, qTimer = null;
-  function startMatch(r) { cur = r; idx = 0; myScore = 0; $('score').textContent = 0; show('sMatch'); nextQ(); }
-  async function nextQ() {
-    clearInterval(qTimer);
-    if (idx >= cur.question_count) return finishMatch();
+  // ---------- Match: each player answers at their own pace until the timer ends ----------
+  let myScore = 0, answered = false, qCur = null, endAt = 0, tick = null, finishing = false;
+  function startMatch(r) { cur = r; myScore = 0; finishing = false; $('score').textContent = 0; $('fb').textContent = ''; show('sMatch'); beginQ(); }
+  async function beginQ() {
     let q;
-    try { q = await rpc('get_question', { p_room: cur.id, p_idx: idx }); }
-    catch (e) {
-      if (/too early/.test(e.message)) return setTimeout(nextQ, 400);
-      if (/not running/.test(e.message)) return finishMatch();
-      return setTimeout(nextQ, 1000);
-    }
-    if (q.wait) { $('prompt').textContent = t('getReady') + ' ' + q.wait; $('opts').innerHTML = ''; return setTimeout(nextQ, 500); }
-    if (q.current > idx) { idx = q.current; return nextQ(); }
-    renderQ(q);
+    try { q = await rpc('get_question', { p_room: cur.id, p_idx: 0 }); }
+    catch (e) { if (/not running/.test(e.message)) return finishMatch(); return setTimeout(beginQ, 1000); }
+    if (q.wait) { $('prompt').textContent = t('getReady') + ' ' + q.wait; $('opts').innerHTML = ''; return setTimeout(beginQ, 500); }
+    if (q.ended) return finishMatch();
+    endAt = performance.now() + q.seconds_left * 1000; startTick(); renderQ(q);
   }
-  function renderQ(q) {
-    answered = false; $('qn').textContent = `${idx + 1}/${cur.question_count}`; $('prompt').textContent = q.prompt;
-    const o = $('opts'); o.innerHTML = '';
-    q.options.forEach(v => {
-      const b = document.createElement('button'); b.textContent = v;
-      b.onclick = () => answer(b, v); o.appendChild(b);
-    });
-    const total = cur.seconds_per_question * 1000, end = performance.now() + q.seconds_left * 1000;
-    qTimer = setInterval(() => {
-      const left = end - performance.now();
+  function startTick() {
+    clearInterval(tick); const total = cur.duration_seconds * 1000;
+    tick = setInterval(() => {
+      const left = endAt - performance.now();
       $('bar').style.width = Math.max(0, left / total * 100) + '%';
-      if (left <= 0) { clearInterval(qTimer); idx++; nextQ(); }
+      $('tleft').textContent = Math.max(0, Math.ceil(left / 1000));
+      if (left <= 0) finishMatch();
     }, 100);
   }
-  async function answer(btn, v) {
-    if (answered) return; answered = true;
+  function renderQ(q) {
+    qCur = q; answered = false; $('lvl').textContent = q.diff; $('prompt').textContent = q.prompt;
+    const o = $('opts'); o.innerHTML = '';
+    q.options.forEach(v => { const b = document.createElement('button'); b.textContent = v; b.onclick = () => answer(v); o.appendChild(b); });
+  }
+  function flash(good, text) {
+    const f = $('fb'); f.textContent = text; f.className = good ? 'up' : 'down';
+    clearTimeout(flash.t); flash.t = setTimeout(() => f.textContent = '', 900);
+  }
+  async function answer(v) {
+    if (answered || finishing) return; answered = true;
     try {
-      const r = await rpc('submit_answer', { p_room: cur.id, p_idx: idx, p_answer: v });
+      const r = await rpc('submit_answer', { p_room: cur.id, p_idx: qCur.idx, p_answer: v });
       myScore += r.points; $('score').textContent = myScore;
-      btn.classList.add(r.correct ? 'ok' : 'bad');
+      flash(r.correct, r.correct ? '✓ +' + r.points : '✗');
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(r.correct ? 'success' : 'error');
-    } catch (e) { /* window closed */ }
+      if (r.next && !finishing) renderQ(r.next); else finishMatch();   // next question shows immediately
+    } catch (e) {
+      if (/time is up|not running/.test(e.message)) return finishMatch();
+      answered = false; toast(e.message);
+    }
   }
   async function finishMatch() {
-    $('prompt').textContent = t('calc'); $('opts').innerHTML = '';
+    if (finishing) return; finishing = true; clearInterval(tick);
+    $('prompt').textContent = t('calc'); $('opts').innerHTML = ''; $('bar').style.width = '0%';
     for (let i = 0; i < 40; i++) {
       try { await rpc('finalize_room', { p_room: cur.id }); break; }
       catch (e) { if (/still running/.test(e.message)) { await sleep(1000); continue; } break; }
